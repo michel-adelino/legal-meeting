@@ -1,0 +1,448 @@
+{% extends "base.html" %}
+
+{% block title %}Meeting Results - {{ result.meeting_title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+    <h1 class="h2">{{ result.meeting_title }}</h1>
+    <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-group me-2">
+            <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left"></i> Back to Dashboard
+            </a>
+            <a href="{{ url_for('project_detail', project_id=result.project_id) }}" class="btn btn-outline-primary">
+                <i class="bi bi-folder"></i> View Project
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Meeting Overview -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Meeting Overview</h5>
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Date:</strong> {{ result.meeting_date }}</p>
+                        <p><strong>Processed:</strong> {{ result.processed_at }}</p>
+                        <p><strong>Project:</strong> {{ result.project_id }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Participants:</strong> {{ result.analysis.participants|length }}</p>
+                        <p><strong>Action Items:</strong> {{ result.analysis.action_items|length }}</p>
+                        <p><strong>Deadlines:</strong> {{ result.analysis.deadlines|length }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">FileVine Integration</h5>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span>Items Created:</span>
+                    <span class="badge bg-success">{{ result.integration_result.created_items|length }}</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span>Items Updated:</span>
+                    <span class="badge bg-info">{{ result.integration_result.updated_items|length }}</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <span>Errors:</span>
+                    <span class="badge bg-danger">{{ result.integration_result.errors|length }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Summary -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">Meeting Summary</h5>
+    </div>
+    <div class="card-body">
+        <p>{{ result.analysis.summary }}</p>
+        
+        {% if result.analysis.meeting_info %}
+        <div class="row mt-3">
+            <div class="col-md-3">
+                <strong>Meeting Type:</strong><br>
+                <span class="badge bg-secondary">{{ result.analysis.meeting_info.meeting_type }}</span>
+            </div>
+            <div class="col-md-3">
+                <strong>Duration:</strong><br>
+                {{ result.analysis.meeting_info.duration_estimate }} minutes
+            </div>
+            <div class="col-md-3">
+                <strong>Urgency:</strong><br>
+                <span class="badge bg-{{ 'danger' if result.analysis.meeting_info.urgency_level == 'high' else ('warning' if result.analysis.meeting_info.urgency_level == 'medium' else 'success') }}">
+                    {{ result.analysis.meeting_info.urgency_level }}
+                </span>
+            </div>
+            <div class="col-md-3">
+                <strong>Legal Areas:</strong><br>
+                {% for area in result.analysis.meeting_info.legal_areas %}
+                    <span class="badge bg-light text-dark">{{ area }}</span>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Tabs for different sections -->
+<ul class="nav nav-tabs" id="meetingTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="participants-tab" data-bs-toggle="tab" data-bs-target="#participants" type="button" role="tab">
+            <i class="bi bi-people"></i> Participants ({{ result.analysis.participants|length }})
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="actions-tab" data-bs-toggle="tab" data-bs-target="#actions" type="button" role="tab">
+            <i class="bi bi-check-square"></i> Action Items ({{ result.analysis.action_items|length }})
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="deadlines-tab" data-bs-toggle="tab" data-bs-target="#deadlines" type="button" role="tab">
+            <i class="bi bi-calendar-event"></i> Deadlines ({{ result.analysis.deadlines|length }})
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="decisions-tab" data-bs-toggle="tab" data-bs-target="#decisions" type="button" role="tab">
+            <i class="bi bi-lightbulb"></i> Key Decisions
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="transcript-tab" data-bs-toggle="tab" data-bs-target="#transcript" type="button" role="tab">
+            <i class="bi bi-file-text"></i> Transcript
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="integration-tab" data-bs-toggle="tab" data-bs-target="#integration" type="button" role="tab">
+            <i class="bi bi-gear"></i> Integration Results
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="meetingTabsContent">
+    <!-- Participants Tab -->
+    <div class="tab-pane fade show active" id="participants" role="tabpanel">
+        <div class="card">
+            <div class="card-body">
+                {% if result.analysis.participants %}
+                    <div class="row">
+                        {% for participant in result.analysis.participants %}
+                        <div class="col-md-6 mb-3">
+                            <div class="participant-item">
+                                <h6>{{ participant.name }}</h6>
+                                <p class="mb-1">
+                                    <strong>Role:</strong> {{ participant.role }}
+                                    {% if participant.email %}
+                                        <br><strong>Email:</strong> {{ participant.email }}
+                                    {% endif %}
+                                    {% if participant.phone %}
+                                        <br><strong>Phone:</strong> {{ participant.phone }}
+                                    {% endif %}
+                                    {% if participant.company %}
+                                        <br><strong>Company:</strong> {{ participant.company }}
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted">No participants identified in the meeting.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Action Items Tab -->
+    <div class="tab-pane fade" id="actions" role="tabpanel">
+        <div class="card">
+            <div class="card-body">
+                {% if result.analysis.action_items %}
+                    {% for item in result.analysis.action_items %}
+                    <div class="action-item">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div class="flex-grow-1">
+                                <h6>{{ item.description }}</h6>
+                                <p class="mb-1">
+                                    <strong>Assignee:</strong> {{ item.assignee or 'Unassigned' }}
+                                    {% if item.due_date %}
+                                        <br><strong>Due Date:</strong> {{ item.due_date }}
+                                    {% endif %}
+                                    {% if item.category %}
+                                        <br><strong>Category:</strong> {{ item.category }}
+                                    {% endif %}
+                                </p>
+                            </div>
+                            <div class="flex-shrink-0">
+                                <span class="badge bg-{{ 'danger' if item.priority == 'urgent' else ('warning' if item.priority == 'high' else ('info' if item.priority == 'medium' else 'success')) }}">
+                                    {{ item.priority }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted">No action items identified in the meeting.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Deadlines Tab -->
+    <div class="tab-pane fade" id="deadlines" role="tabpanel">
+        <div class="card">
+            <div class="card-body">
+                {% if result.analysis.deadlines %}
+                    {% for deadline in result.analysis.deadlines %}
+                    <div class="deadline-item">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div class="flex-grow-1">
+                                <h6>{{ deadline.title }}</h6>
+                                <p class="mb-1">
+                                    <strong>Due Date:</strong> {{ deadline.due_date }}
+                                    {% if deadline.assigned_to %}
+                                        <br><strong>Assigned To:</strong> {{ deadline.assigned_to }}
+                                    {% endif %}
+                                    {% if deadline.type %}
+                                        <br><strong>Type:</strong> {{ deadline.type }}
+                                    {% endif %}
+                                    {% if deadline.description %}
+                                        <br><strong>Description:</strong> {{ deadline.description }}
+                                    {% endif %}
+                                </p>
+                            </div>
+                            <div class="flex-shrink-0">
+                                <span class="badge bg-{{ 'danger' if deadline.priority == 'urgent' else ('warning' if deadline.priority == 'high' else ('info' if deadline.priority == 'medium' else 'success')) }}">
+                                    {{ deadline.priority }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted">No deadlines identified in the meeting.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Key Decisions Tab -->
+    <div class="tab-pane fade" id="decisions" role="tabpanel">
+        <div class="card">
+            <div class="card-body">
+                {% if result.analysis.key_decisions %}
+                    {% for decision in result.analysis.key_decisions %}
+                    <div class="mb-4">
+                        <h6>{{ decision.decision }}</h6>
+                        <p class="mb-1">
+                            <strong>Rationale:</strong> {{ decision.rationale }}
+                        </p>
+                        <p class="mb-1">
+                            <strong>Impact:</strong> {{ decision.impact }}
+                        </p>
+                        <p class="mb-0">
+                            <strong>Decision Maker:</strong> {{ decision.who_decided }}
+                        </p>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted">No key decisions identified in the meeting.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Transcript Tab -->
+    <div class="tab-pane fade" id="transcript" role="tabpanel">
+        <div class="card">
+            <div class="card-body">
+                <div class="transcript-section">
+                    <pre style="white-space: pre-wrap; font-family: inherit;">{{ result.analysis.transcript }}</pre>
+                </div>
+                <div class="mt-3">
+                    <button class="btn btn-outline-secondary btn-sm" onclick="copyTranscript()">
+                        <i class="bi bi-copy"></i> Copy Transcript
+                    </button>
+                    <button class="btn btn-outline-primary btn-sm" onclick="downloadTranscript()">
+                        <i class="bi bi-download"></i> Download
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Integration Results Tab -->
+    <div class="tab-pane fade" id="integration" role="tabpanel">
+        <div class="card">
+            <div class="card-body">
+                <h6>Created Items</h6>
+                {% if result.integration_result.created_items %}
+                    <div class="list-group mb-3">
+                        {% for item in result.integration_result.created_items %}
+                        <div class="list-group-item">
+                            <div class="d-flex w-100 justify-content-between">
+                                <h6 class="mb-1">{{ item.type|title }}</h6>
+                                <small class="text-success">Created</small>
+                            </div>
+                            <p class="mb-1">{{ item.title or item.name }}</p>
+                            {% if item.id %}
+                                <small class="text-muted">ID: {{ item.id }}</small>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted">No items were created.</p>
+                {% endif %}
+                
+                {% if result.integration_result.errors %}
+                    <h6>Errors</h6>
+                    <div class="alert alert-danger">
+                        <ul class="mb-0">
+                            {% for error in result.integration_result.errors %}
+                            <li>{{ error }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Additional Information -->
+{% if result.analysis.legal_issues or result.analysis.financial_matters or result.analysis.risk_factors %}
+<div class="row mt-4">
+    {% if result.analysis.legal_issues %}
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">Legal Issues</h6>
+            </div>
+            <div class="card-body">
+                {% for issue in result.analysis.legal_issues %}
+                <div class="mb-3">
+                    <strong>{{ issue.issue }}</strong>
+                    <br>
+                    <small class="text-muted">
+                        Status: {{ issue.status }}
+                        {% if issue.priority %}
+                            | Priority: {{ issue.priority }}
+                        {% endif %}
+                    </small>
+                    {% if issue.research_needed %}
+                        <br>
+                        <small>Research needed: {{ issue.research_needed }}</small>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    
+    {% if result.analysis.financial_matters %}
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">Financial Matters</h6>
+            </div>
+            <div class="card-body">
+                {% for matter in result.analysis.financial_matters %}
+                <div class="mb-3">
+                    <strong>{{ matter.description }}</strong>
+                    {% if matter.amount %}
+                        <br><small>Amount: {{ matter.amount }}</small>
+                    {% endif %}
+                    {% if matter.type %}
+                        <br><small>Type: {{ matter.type }}</small>
+                    {% endif %}
+                    {% if matter.action_required %}
+                        <br><small>Action: {{ matter.action_required }}</small>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    
+    {% if result.analysis.risk_factors %}
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">Risk Factors</h6>
+            </div>
+            <div class="card-body">
+                {% for risk in result.analysis.risk_factors %}
+                <div class="mb-3">
+                    <strong>{{ risk.risk }}</strong>
+                    <br>
+                    <small class="text-muted">
+                        Severity: 
+                        <span class="badge bg-{{ 'danger' if risk.severity == 'critical' else ('warning' if risk.severity == 'high' else ('info' if risk.severity == 'medium' else 'success')) }}">
+                            {{ risk.severity }}
+                        </span>
+                    </small>
+                    {% if risk.mitigation %}
+                        <br>
+                        <small>Mitigation: {{ risk.mitigation }}</small>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Copy transcript to clipboard
+    function copyTranscript() {
+        const transcript = `{{ result.analysis.transcript|safe }}`;
+        navigator.clipboard.writeText(transcript).then(function() {
+            showAlert('Transcript copied to clipboard', 'success');
+        }, function(err) {
+            showAlert('Error copying transcript', 'danger');
+        });
+    }
+    
+    // Download transcript
+    function downloadTranscript() {
+        const transcript = `{{ result.analysis.transcript|safe }}`;
+        const blob = new Blob([transcript], { type: 'text/plain' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `meeting_transcript_{{ result.meeting_date }}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+    }
+    
+    // Initialize page
+    document.addEventListener('DOMContentLoaded', function() {
+        // Auto-scroll to any anchor if present
+        if (window.location.hash) {
+            const element = document.querySelector(window.location.hash);
+            if (element) {
+                element.scrollIntoView();
+            }
+        }
+    });
+</script>
+{% endblock %} 
