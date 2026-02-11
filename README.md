@@ -1,4 +1,4 @@
-# Lua Legal Meeting Tool
+# Legal Meeting Tool
 
 An AI-powered legal meeting transcription and analysis tool with seamless integration to multiple Case Management Systems (CMS). Transform your legal meetings into actionable insights with automated transcription, intelligent analysis, and direct integration to your preferred CMS platform.
 
